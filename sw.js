@@ -1,0 +1,17 @@
+// The app itself opens from the phone; the plan comes from the network, or the last copy when offline.
+const V = 'fpl-f0aaab8d76', DATA = 'fpl-data', SHELL = ["./", "index.html", "app.js", "share.js", "stadium.js", "three.min.js", "numbers.json", "shirt.json", "ground.json", "art.webp", "ground.webp", "kits.webp", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('fpl-') && x !== V && x !== DATA).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
+const plan = async (q) => {
+  const c = await caches.open(DATA), old = await c.match('data.json');
+  const net = fetch(q).then(async (r) => { if (r.ok) await c.put('data.json', r.clone()); return r; });
+  if (!old) return net;
+  net.catch(() => {});
+  return Promise.race([net.then((r) => r.ok ? r : old, () => old), new Promise((ok) => setTimeout(ok, 5000, old))]);
+};
+self.addEventListener('fetch', (e) => {
+  const q = e.request, u = new URL(q.url);
+  if (q.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.endsWith('/data.json')) { e.respondWith(plan(q)); return; }
+  e.respondWith(caches.open(V).then((c) => c.match(q, {ignoreSearch: true})).then((r) => r || fetch(q)));
+});
