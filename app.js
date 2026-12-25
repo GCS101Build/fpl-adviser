@@ -16,38 +16,63 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   });
 })();
 // Alerts on the phone. The key pair is made here, and only the copied code ever leaves the phone.
+// Which alerts he wants is kept in alerts/choices.json; the app hands a change to GitHub as a ready-filled issue, and .github/workflows/choices.yml saves it.
 if ('serviceWorker' in navigator && 'PushManager' in window && matchMedia('(display-mode: standalone)').matches) addEventListener('load', async () => {
-  const get = () => { try { return JSON.parse(localStorage.alerts || '{}'); } catch { return {}; } }, set = (o) => { try { localStorage.alerts = JSON.stringify(o); } catch {} };
-  const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const reg = await navigator.serviceWorker.ready;
-  // off, waiting for the GitHub step, or on; and the last alert that reached this phone (written down by sw.js)
+  const REPO = 'GCS101Build/fpl-adviser', KINDS = [['deadline', 'Deadline', 'Two hours before, with your plan'], ['plan', 'Plan changes', 'New transfer, captain or chip'], ['injuries', 'Injuries', 'Your 15 and planned buys'], ['prices', 'Price changes', 'Evenings, for your next moves']], ALL = KINDS.map((k) => k[0]);
+  const get = () => { try { return JSON.parse(localStorage.alerts || '{}'); } catch { return {}; } }, set = (o) => { try { localStorage.alerts = JSON.stringify({...get(), ...o}); } catch {} };
+  const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), same = (a, b) => ALL.every((k) => a.includes(k) === b.includes(k));
+  const reg = await navigator.serviceWorker.ready, share = document.getElementById('sb'); if (!share) return;
+  // off, one step left on GitHub, or on; and the last alert that reached this phone (written down by sw.js)
   const look = async () => {
     const s = await reg.pushManager.getSubscription(), ok = s && Notification.permission === 'granted'; let last = null;
     try { const r = await (await caches.open('alerts-log')).match('last'); if (r) last = await r.json(); } catch {}
     if (last && !(ok && last.to === s.endpoint)) last = null;
-    return {s, last, is: !ok ? 'off' : last || get().done === s.endpoint ? 'on' : 'half'};
+    return {last, is: !ok ? 'off' : last || get().done === s.endpoint ? 'on' : 'half'};
   };
-  const share = document.getElementById('sb'); if (!share) return;
-  const bell = document.createElement('button'); bell.id = 'bell';   bell.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500a2.200 2.200 0 0 0 4 0"/></svg><i></i>'; share.before(bell);
+  const saved = async (last) => {
+    let on = null; try { const r = await fetch(`https://api.github.com/repos/${REPO}/contents/alerts/choices.json`, {headers: {accept: 'application/vnd.github.raw+json'}, cache: 'no-store', signal: AbortSignal.timeout(4000)}); if (r.ok) on = (await r.json()).on; } catch {}
+    const g = get(); if (last && last.on && last.at > (g.asked || 0)) on = last.on;
+    on = on || g.on || ALL; set({on}); return on;
+  };
+  const bell = document.createElement('button'); bell.id = 'bell'; bell.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500a2.200 2.200 0 0 0 4 0"/></svg><i></i>'; share.before(bell);
+  const css = document.createElement('style'); css.textContent = `#bell{position:relative;display:grid;place-items:center;border:0;padding:0;background:none;color:inherit;width:28px;margin-right:4px;align-self:stretch;min-height:36px}#bell::before{content:"";position:absolute;inset:-4px -4px -4px -8px}#bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#bell i{display:none;position:absolute;right:1px;top:9px;width:8px;height:8px;border-radius:4px;background:#ffb52e;box-shadow:0 0 0 2px #14171b}#bell.half i{display:block}#bell.on path{fill:currentColor}#bell.off{opacity:.62}
+#tr #sb{width:40px}header h1{white-space:nowrap}@media(max-width:440px){header h1{font-size:24px}#tr #rk{font-size:15px;padding:0 7px 0 12px;gap:5px}}
+#al{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:480px;box-sizing:border-box;border:0;padding:0 20px calc(22px + env(safe-area-inset-bottom));border-radius:32px 32px 0 0;color:#f5f5f7;background:#141517;box-shadow:inset 0 .5px 0 rgba(255,255,255,.18),0 -20px 60px rgba(0,0,0,.5);font:inherit;outline:none;touch-action:pan-x}
+#al[open]{animation:alup .46s cubic-bezier(.2,.9,.25,1)}#al::backdrop{background:rgba(0,0,0,.5);animation:alin .3s}@keyframes alup{from{transform:translateY(100%)}}@keyframes alin{from{opacity:0}}
+#al .agr{width:36px;height:5px;border-radius:3px;background:rgba(255,255,255,.28);margin:8px auto 10px}
+#al .ahd{display:flex;align-items:center;justify-content:space-between}#al h2{margin:0;padding:0;color:#f5f5f7;font-size:26px;font-weight:700;letter-spacing:-.025em;outline:none}
+#al .acl{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.7)}#al .acl svg{width:14px;height:14px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#al .als{margin:2px 0 16px;font-size:14px;color:rgba(245,245,247,.6)}#al .als::before{content:"";display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:7px;background:#7d858c}#al .als.on::before{background:#30d158}#al .als.half::before{background:#ffb52e}
+#al .acd{border-radius:20px;background:#212226;overflow:hidden}#al label,#al .arw{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px 12px 16px;min-height:40px;position:relative}#al .acd>*+*::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:rgba(255,255,255,.13)}
+#al .acd b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em}#al .acd small{display:block;margin-top:2px;font-size:13px;color:rgba(245,245,247,.55)}
+#al input{-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;margin:0;border-radius:16px;background:rgba(255,255,255,.18);position:relative;transition:background .22s;cursor:pointer}#al input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .26s cubic-bezier(.2,.9,.25,1)}#al input:checked{background:#30d158}#al input:checked::after{transform:translateX(20px)}#al input:focus-visible{outline:2px solid #6cb6ff;outline-offset:2px}#al input:disabled{opacity:.45}
+#al .abt{display:block;box-sizing:border-box;width:100%;height:50px;margin:14px 0 0;padding:0 16px;border:0;border-radius:25px;font-family:inherit;font-weight:600;font-size:16px;line-height:50px;text-align:center;text-decoration:none;background:#f5f5f7;color:#0b0b0d}#al .abt.q{background:rgba(255,255,255,.13);color:#f5f5f7}#al .abt[hidden]{display:none}#al .abt:active{transform:scale(.98)}
+#al .aft{display:block;margin:12px auto -6px;padding:8px 14px;border:0;background:none;font:inherit;font-size:13px;color:rgba(245,245,247,.5)}#al .n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:13px;background:rgba(255,255,255,.13);font-size:14px;font-weight:600}#al .arw{justify-content:flex-start}#al p{margin:0 0 4px;font-size:15px;line-height:1.4;color:rgba(245,245,247,.7)}`; document.head.append(css);
   const paint = async () => { const L = await look(); bell.className = L.is; bell.setAttribute('aria-label', {on: 'Alerts are on', half: 'Alerts need one more step', off: 'Alerts are off'}[L.is]); return L; };
-  const css = document.createElement('style'); css.textContent = '#bell{display:grid;place-items:center;border:0;padding:0;background:none;color:inherit;width:28px;margin-right:4px;align-self:stretch;min-height:36px}#bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#bell{position:relative}#bell::before{content:"";position:absolute;inset:-4px -4px -4px -8px}#tr #sb{width:40px}header h1{white-space:nowrap}@media(max-width:440px){header h1{font-size:24px}#tr #rk{font-size:15px;padding:0 7px 0 12px;gap:5px}}#al h2{outline:none}#bell i{display:none;position:absolute;right:1px;top:9px;width:8px;height:8px;border-radius:4px;background:#ffb52e;box-shadow:0 0 0 2px #14171b}#bell.half i{display:block}#bell.on path{fill:currentColor}#bell.off{opacity:.62}#al .als{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:#fff}#al .als::before{content:"";flex:none;width:8px;height:8px;border-radius:4px;background:#7d858c}#al .als.on::before{background:#35d07f}#al .als.half::before{background:#ffb52e}#al dl{margin:0 0 12px}#al dl div{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:.5px solid rgba(255,255,255,.16);font-size:15px}#al dt{font-weight:600;color:#fff}#al dd{margin:0;text-align:right;color:rgba(255,255,255,.62)}#al{border:0;padding:22px 20px 18px;margin:auto;width:min(360px,calc(100vw - 32px));border-radius:26px;color:#fff;background:rgba(18,24,28,.94);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),0 24px 60px rgba(0,0,0,.6);font:inherit}#al::backdrop{background:rgba(0,0,0,.55)}#al h2{margin:0 0 6px;font-size:22px;letter-spacing:-.02em}#al p,#al li{font-size:15px;line-height:1.4;color:rgba(255,255,255,.72)}#al p{margin:0 0 14px}#al ol{margin:0 0 16px;padding-left:20px}#al li{margin:0 0 6px}#al b{color:#fff}#al button,#al a{display:block;box-sizing:border-box;width:100%;padding:14px;margin-top:8px;border:0;border-radius:15px;font:600 16px/1.2 inherit;font-family:inherit;text-align:center;text-decoration:none;color:#fff;background:rgba(255,255,255,.13)}#al .go{background:#fff;color:#0b1013}#al .x{background:none;color:rgba(255,255,255,.6)}'; document.head.append(css);
   const box = document.createElement('dialog'); box.id = 'al'; document.body.append(box); let code = '';
-  const on = (id, f) => { const e = box.querySelector(id); if (e) e.onclick = f; }, close = () => box.close();
-  const start = async () => {
-    const L = await paint(), t = (x) => new Date(x).toLocaleString('en-GB', {weekday: 'short', hour: '2-digit', minute: '2-digit'});
-    box.innerHTML = '<h2 tabindex="-1" autofocus>Alerts</h2><p class="als"></p><dl><div><dt>Deadline</dt><dd>2 hours before</dd></div><div><dt>Plan</dt><dd>When it changes</dd></div><div><dt>Injuries</dt><dd>Your 15 and planned buys</dd></div><div><dt>Prices</dt><dd>Evenings, for your next moves</dd></div></dl><button class="go"></button><button class="x">Close</button>';
-    const st = box.querySelector('.als'), go = box.querySelector('.go'); st.classList.add(L.is);
-    st.textContent = L.is === 'off' ? (Notification.permission === 'denied' ? 'Blocked in iPhone Settings' : 'Off') : L.is === 'half' ? 'One step left, on GitHub' : L.last ? 'On. Last alert ' + t(L.last.at) : 'On';
-    go.textContent = L.is === 'off' ? 'Turn on' : L.is === 'half' ? 'Finish' : 'Connect again'; if (L.is === 'on') go.className = 'x alx';
-    on('.go,.alx', turnOn); box.querySelectorAll('.x').forEach((e) => { if (!e.classList.contains('alx')) e.onclick = close; });
+  const $ = (q) => box.querySelector(q), page = (title, body) => { box.innerHTML = `<div class="agr"></div><div class="ahd"><h2 tabindex="-1" autofocus>${title}</h2><button class="acl" aria-label="Close"><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>${body}`; $('.acl').onclick = () => box.close(); };
+  const when = (x) => new Date(x).toLocaleString('en-GB', {weekday: 'short', hour: '2-digit', minute: '2-digit'});
+  const main = async () => {
+    const L = await paint(), live = L.is === 'on', g = get(); let now = g.on || ALL, want = g.want || now;
+    page('Alerts', `<p class="als ${L.is}"></p><div class="acd">${KINDS.map(([k, a, b]) => `<label><span><b>${a}</b><small>${b}</small></span><input type="checkbox" role="switch" data-k="${k}" aria-label="${a}"></label>`).join('')}</div><button class="abt ago"></button><a class="abt asv" target="_blank" rel="noopener">Save on GitHub</a><button class="aft">Reconnect this phone</button>`);
+    const sw = [...box.querySelectorAll('input')], draw = () => {
+      const dirty = live && !same(want, now), sent = dirty && get().asked && get().want && same(want, get().want);
+      sw.forEach((e) => { e.checked = want.includes(e.dataset.k); e.disabled = !live; });
+      $('.als').textContent = L.is === 'off' ? (Notification.permission === 'denied' ? 'Blocked in iPhone Settings' : 'Off') : L.is === 'half' ? 'One step left, on GitHub' : sent ? 'Waiting for GitHub' : L.last ? 'On. Last alert ' + when(L.last.at) : 'On. Nothing received yet';
+      $('.als').className = 'als ' + (sent ? 'half' : L.is); $('.ago').hidden = live; $('.ago').textContent = L.is === 'half' ? 'Finish' : 'Turn on'; $('.asv').hidden = !dirty; $('.asv').textContent = sent ? 'Open GitHub again' : 'Save on GitHub'; $('.aft').hidden = !live;
+      const pick = ALL.filter((k) => want.includes(k)).join(', ') || 'none'; $('.asv').href = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent('Alerts: ' + pick)}&body=${encodeURIComponent('Tap Create to save this choice.')}`;
+    };
+    sw.forEach((e) => { e.onchange = () => { want = ALL.filter((k) => k === e.dataset.k ? e.checked : want.includes(k)); set({want: undefined, asked: undefined}); draw(); }; });
+    $('.asv').onclick = () => { set({want, asked: Date.now()}); setTimeout(draw, 400); }; $('.ago').onclick = $('.aft').onclick = turnOn; draw();
+    if (live) saved(L.last).then((on) => { if (!$('.als')) return; const kept = same(want, now); now = on; if (get().want && same(get().want, now)) set({want: undefined, asked: undefined}); if (kept && !get().want) want = now; draw(); });
   };
-  const fail = (t) => { box.innerHTML = '<h2>Alerts are off</h2><p></p><button class="x">Close</button>'; box.querySelector('p').textContent = t; on('.x', close); };
+  const fail = (t) => { page('Alerts are off', '<p></p>'); $('p').textContent = t; };
   const turnOn = async () => {
     try {
       if (await Notification.requestPermission() !== 'granted') return fail('Allow them in iPhone Settings, under Notifications, FPL Adviser.');
       let k = get().key; if (!k) {
         const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
-        k = {pub: b64(await crypto.subtle.exportKey('raw', pair.publicKey)), prv: (await crypto.subtle.exportKey('jwk', pair.privateKey)).d}; set({...get(), key: k});
+        k = {pub: b64(await crypto.subtle.exportKey('raw', pair.publicKey)), prv: (await crypto.subtle.exportKey('jwk', pair.privateKey)).d}; set({key: k});
         const s = await reg.pushManager.getSubscription(); if (s) await s.unsubscribe();
       }
       const raw = Uint8Array.from(atob(k.pub.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -56,10 +81,12 @@ if ('serviceWorker' in navigator && 'PushManager' in window && matchMedia('(disp
     } catch (e) { fail('The phone said: ' + (e && e.message || e)); }
   };
   const finish = (end) => {
-    box.innerHTML = '<h2 tabindex="-1" autofocus>One last step</h2><ol><li>Copy the code.</li><li>Open GitHub. For Name, type <b>ALERTS</b>.</li><li>Paste the code under Secret, then <b>Add secret</b>.</li></ol><button class="go">Copy the code</button><a href="https://github.com/GCS101Build/fpl-adviser/settings/secrets/actions/new" target="_blank" rel="noopener">Open GitHub</a><button class="x">Done</button>';
-    on('.go', async () => { const e = box.querySelector('.go'); try { await navigator.clipboard.writeText(code); e.textContent = 'Copied'; } catch { e.textContent = 'Could not copy. Try again'; } });
-    on('.x', () => { set({...get(), done: end}); paint(); close(); });
+    page('Connect GitHub', `<p class="als half">One time only</p><div class="acd">${['Copy the code', 'On GitHub, use the name <b style="display:inline">ALERTS</b>', 'Paste the code and save'].map((t, i) => `<div class="arw"><span class="n">${i + 1}</span><span>${t}</span></div>`).join('')}</div><button class="abt ago">Copy the code</button><a class="abt q" href="https://github.com/${REPO}/settings/secrets/actions" target="_blank" rel="noopener">Open GitHub</a><button class="abt q adn">Done</button>`);
+    $('.ago').onclick = async () => { const e = $('.ago'); try { await navigator.clipboard.writeText(code); e.textContent = 'Copied'; } catch { e.textContent = 'Could not copy. Try again'; } };
+    $('.adn').onclick = () => { set({done: end}); main(); };
   };
-  bell.onclick = async () => { await start(); box.showModal(); };
-  paint(); document.addEventListener('visibilitychange', () => { if (!document.hidden) paint(); });
+  box.addEventListener('click', (e) => { if (e.target === box && e.clientY < box.getBoundingClientRect().top) box.close(); });
+  let y0 = null; box.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, {passive: true}); box.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) box.close(); y0 = null; });
+  bell.onclick = async () => { await main(); box.showModal(); };
+  paint(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { paint(); if (box.open && $('.asv')) main(); } });
 });

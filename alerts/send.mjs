@@ -2,6 +2,7 @@ import {readFileSync, writeFileSync, appendFileSync, existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {check, line} from './rules.mjs';
+import {chosen, KIND} from './choices.mjs';
 // This repository's logs are public: never print the ALERTS secret or anything made from it.
 let raw = existsSync('state.json') ? readFileSync('state.json', 'utf8') : ''; const was = raw;
 let key = null; try { key = process.env.ALERTS ? JSON.parse(Buffer.from(process.env.ALERTS.trim(), 'base64').toString()) : null; } catch { console.log('::error::The ALERTS code is not readable. Copy it from the app again.'); process.exit(1); }
@@ -20,7 +21,8 @@ async function once() {
     const push = (await import('web-push')).default, id = createHash('sha256').update(key.s.endpoint).digest('hex').slice(0, 12);
     if (state.phone !== id) { out.unshift({tag: 'hello', title: 'Alerts are on', body: `GW${d.plan.gw}: ${line(d.plan)}`, ttl: 86400}); state.phone = id; }
     push.setVapidDetails('https://gcs101build.github.io/fpl-adviser/', key.pub, key.prv);
-    for (const m of out) {
+    const on = chosen(); for (const m of out) {
+      if (KIND[m.tag] && !on.includes(KIND[m.tag])) { console.log('switched off:', m.title); continue; }
       try { await push.sendNotification(key.s, JSON.stringify(m), {TTL: m.ttl, urgency: 'high'}); console.log('sent:', m.title); }
       catch (e) { failed++; console.log(`::error::Not sent (${e.statusCode || 'no answer'}): ${m.title}` + ([404, 410].includes(e.statusCode) ? '. The phone has turned alerts off: set them up again in the app.' : '')); }
     }

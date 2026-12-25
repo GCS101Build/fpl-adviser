@@ -1,0 +1,35 @@
+name: Alert choices
+# Saves which alerts are wanted. The app opens a ready-filled issue; only the owner's own are acted on.
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: choices
+jobs:
+  save:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Alerts:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save the choice
+        env:
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          node alerts/choices.mjs save
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add alerts/choices.json
+          git diff --cached --quiet || { git commit -qm 'Alert choices'; git pull -q --rebase; git push -q; }
+      - run: npm install --no-save --no-audit --no-fund --silent web-push@3.6.7
+      - name: Confirm on the phone and close
+        env:
+          ALERTS: ${{ secrets.ALERTS }}
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.issue.number }}
+        run: |
+          say=$(node alerts/choices.mjs confirm | tail -1)
+          gh issue close "$N" --comment "$say"
