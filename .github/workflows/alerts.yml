@@ -1,0 +1,37 @@
+name: Alerts
+# Sends the phone alerts: the deadline, a changed plan, injuries and price changes. Rules are in alerts/send.mjs.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  push:
+    branches: [main]
+    paths: [data.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alerts
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: alerts-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: alerts-
+      - name: Give the site time to show the new plan
+        if: github.event_name == 'push'
+        run: sleep 75
+      - run: npm install --no-save --no-audit --no-fund --silent web-push@3.6.7
+      - id: send
+        run: node alerts/send.mjs
+        env:
+          ALERTS: ${{ secrets.ALERTS }}
+      - if: steps.send.outputs.changed == 'yes'
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: alerts-${{ github.run_id }}-${{ github.run_attempt }}
