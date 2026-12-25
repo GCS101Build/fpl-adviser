@@ -18,7 +18,7 @@ export function check(d, fpl, old, now) {
   }
   S.plan = sig;
   // 2. the deadline, about two hours before
-  if (next && D - now <= 2.25 * H && D - now >= .25 * H && S.deadline !== next.id) {
+  if (next && D - now <= 2.03 * H && D - now >= .25 * H && S.deadline !== next.id) {
     out.push({tag: 'deadline', title: `GW${next.id} closes at ${clock(D)}`, body: live ? line(p) : 'Check your team. The plan in the app is for another gameweek.', ttl: Math.round((D - now) / 1000)}); S.deadline = next.id;
   }
   // 3. injuries: his fifteen and the players the plan wants
@@ -43,5 +43,5 @@ export function check(d, fpl, old, now) {
     }
     if (hits.length) { out.push({tag: 'price', title: 'Likely price change at 01:00', body: hits.map((x) => x[1]).join(', ') + '.', ttl: 4 * 3600}); S.price = {night: tonight, names: [...done, ...hits.map((x) => x[0])]}; }
   }
-  return {out: first ? [] : out, state: S};
+  return {out: first ? [] : out, state: S, due: next && S.deadline !== next.id ? D - 2.03 * H : null};
 }

@@ -14,7 +14,7 @@ concurrency:
 jobs:
   send:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 125
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -30,7 +30,7 @@ jobs:
         run: node alerts/send.mjs
         env:
           ALERTS: ${{ secrets.ALERTS }}
-      - if: steps.send.outputs.changed == 'yes'
+      - if: always() && steps.send.outputs.changed == 'yes'
         uses: actions/cache/save@v4
         with:
           path: state.json
