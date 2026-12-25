@@ -1,5 +1,5 @@
 // The app itself opens from the phone; the plan comes from the network, or the last copy when offline.
-const V = 'fpl-e1acdb96ee', DATA = 'fpl-data', SHELL = ["./", "index.html", "app.js", "share.js", "stadium.js", "three.min.js", "numbers.json", "shirt.json", "ground.json", "art.webp", "ground.webp", "kits.webp", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+const V = 'fpl-c2fb30767e', DATA = 'fpl-data', SHELL = ["./", "index.html", "app.js", "share.js", "stadium.js", "three.min.js", "numbers.json", "shirt.json", "ground.json", "art.webp", "ground.webp", "kits.webp", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('fpl-') && x !== V && x !== DATA).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 const plan = async (q) => {

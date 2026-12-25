@@ -22,12 +22,12 @@ if ('serviceWorker' in navigator && 'PushManager' in window && matchMedia('(disp
   const get = () => { try { return JSON.parse(localStorage.alerts || '{}'); } catch { return {}; } }, set = (o) => { try { localStorage.alerts = JSON.stringify({...get(), ...o}); } catch {} };
   const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), same = (a, b) => ALL.every((k) => a.includes(k) === b.includes(k));
   const reg = await navigator.serviceWorker.ready, share = document.getElementById('sb'); if (!share) return;
-  // off, one step left on GitHub, or on; and the last alert that reached this phone (written down by sw.js)
+  // off, one step left on GitHub, waiting for a first alert to prove it works, or on; and the last alert that reached this phone (written down by sw.js)
   const look = async () => {
     const s = await reg.pushManager.getSubscription(), ok = s && Notification.permission === 'granted'; let last = null;
     try { const r = await (await caches.open('alerts-log')).match('last'); if (r) last = await r.json(); } catch {}
     if (last && !(ok && last.to === s.endpoint)) last = null;
-    return {last, is: !ok ? 'off' : last || get().done === s.endpoint ? 'on' : 'half'};
+    return {last, is: !ok ? 'off' : last ? 'on' : get().done === s.endpoint ? 'test' : 'half'};
   };
   const saved = async (last) => {
     let on = null; try { const r = await fetch(`https://api.github.com/repos/${REPO}/contents/alerts/choices.json`, {headers: {accept: 'application/vnd.github.raw+json'}, cache: 'no-store', signal: AbortSignal.timeout(4000)}); if (r.ok) on = (await r.json()).on; } catch {}
@@ -35,32 +35,32 @@ if ('serviceWorker' in navigator && 'PushManager' in window && matchMedia('(disp
     on = on || g.on || ALL; set({on}); return on;
   };
   const bell = document.createElement('button'); bell.id = 'bell'; bell.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500a2.200 2.200 0 0 0 4 0"/></svg><i></i>'; share.before(bell);
-  const css = document.createElement('style'); css.textContent = `#bell{position:relative;display:grid;place-items:center;border:0;padding:0;background:none;color:inherit;width:28px;margin-right:4px;align-self:stretch;min-height:36px}#bell::before{content:"";position:absolute;inset:-4px -4px -4px -8px}#bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#bell i{display:none;position:absolute;right:1px;top:9px;width:8px;height:8px;border-radius:4px;background:#ffb52e;box-shadow:0 0 0 2px #14171b}#bell.half i{display:block}#bell.on path{fill:currentColor}#bell.off{opacity:.62}
+  const css = document.createElement('style'); css.textContent = `#bell{position:relative;display:grid;place-items:center;border:0;padding:0;background:none;color:inherit;width:28px;margin-right:4px;align-self:stretch;min-height:36px}#bell::before{content:"";position:absolute;inset:-4px -4px -4px -8px}#bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#bell i{display:none;position:absolute;right:1px;top:9px;width:8px;height:8px;border-radius:4px;background:#ffb52e;box-shadow:0 0 0 2px #14171b}#bell.half i,#bell.test i{display:block}#bell.on path{fill:currentColor}#bell.off{opacity:.62}
 #tr #sb{width:40px}header h1{white-space:nowrap}@media(max-width:440px){header h1{font-size:24px}#tr #rk{font-size:15px;padding:0 7px 0 12px;gap:5px}}
 #al{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:480px;box-sizing:border-box;border:0;padding:0 20px calc(22px + env(safe-area-inset-bottom));border-radius:32px 32px 0 0;color:#f5f5f7;background:#141517;box-shadow:inset 0 .5px 0 rgba(255,255,255,.18),0 -20px 60px rgba(0,0,0,.5);font:inherit;outline:none;touch-action:pan-x}
 #al[open]{animation:alup .46s cubic-bezier(.2,.9,.25,1)}#al::backdrop{background:rgba(0,0,0,.5);animation:alin .3s}@keyframes alup{from{transform:translateY(100%)}}@keyframes alin{from{opacity:0}}
 #al .agr{width:36px;height:5px;border-radius:3px;background:rgba(255,255,255,.28);margin:8px auto 10px}
 #al .ahd{display:flex;align-items:center;justify-content:space-between}#al h2{margin:0;padding:0;color:#f5f5f7;font-size:26px;font-weight:700;letter-spacing:-.025em;outline:none}
 #al .acl{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.7)}#al .acl svg{width:14px;height:14px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
-#al .als{margin:2px 0 16px;font-size:14px;color:rgba(245,245,247,.6)}#al .als::before{content:"";display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:7px;background:#7d858c}#al .als.on::before{background:#30d158}#al .als.half::before{background:#ffb52e}
+#al .als{margin:2px 0 16px;font-size:14px;color:rgba(245,245,247,.6)}#al .als::before{content:"";display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:7px;background:#7d858c}#al .als.on::before{background:#30d158}#al .als.half::before,#al .als.test::before{background:#ffb52e}
 #al .acd{border-radius:20px;background:#212226;overflow:hidden}#al label,#al .arw{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px 12px 16px;min-height:40px;position:relative}#al .acd>*+*::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:rgba(255,255,255,.13)}
 #al .acd b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em}#al .acd small{display:block;margin-top:2px;font-size:13px;color:rgba(245,245,247,.55)}
 #al input{-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;margin:0;border-radius:16px;background:rgba(255,255,255,.18);position:relative;transition:background .22s;cursor:pointer}#al input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .26s cubic-bezier(.2,.9,.25,1)}#al input:checked{background:#30d158}#al input:checked::after{transform:translateX(20px)}#al input:focus-visible{outline:2px solid #6cb6ff;outline-offset:2px}#al input:disabled{opacity:.45}
 #al .abt{display:block;box-sizing:border-box;width:100%;height:50px;margin:14px 0 0;padding:0 16px;border:0;border-radius:25px;font-family:inherit;font-weight:600;font-size:16px;line-height:50px;text-align:center;text-decoration:none;background:#f5f5f7;color:#0b0b0d}#al .abt.q{background:rgba(255,255,255,.13);color:#f5f5f7}#al .abt[hidden]{display:none}#al .abt:active{transform:scale(.98)}
 #al .aft{display:block;margin:12px auto -6px;padding:8px 14px;border:0;background:none;font:inherit;font-size:13px;color:rgba(245,245,247,.5)}#al .n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:13px;background:rgba(255,255,255,.13);font-size:14px;font-weight:600}#al .arw{justify-content:flex-start}#al p{margin:0 0 4px;font-size:15px;line-height:1.4;color:rgba(245,245,247,.7)}`; document.head.append(css);
-  const paint = async () => { const L = await look(); bell.className = L.is; bell.setAttribute('aria-label', {on: 'Alerts are on', half: 'Alerts need one more step', off: 'Alerts are off'}[L.is]); return L; };
+  const paint = async () => { const L = await look(); bell.className = L.is; bell.setAttribute('aria-label', {on: 'Alerts are on', half: 'Alerts need one more step', test: 'Alerts are not confirmed yet', off: 'Alerts are off'}[L.is]); return L; };
   const box = document.createElement('dialog'); box.id = 'al'; document.body.append(box); let code = '';
   const $ = (q) => box.querySelector(q), page = (title, body) => { box.innerHTML = `<div class="agr"></div><div class="ahd"><h2 tabindex="-1" autofocus>${title}</h2><button class="acl" aria-label="Close"><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>${body}`; $('.acl').onclick = () => box.close(); };
   const when = (x) => new Date(x).toLocaleString('en-GB', {weekday: 'short', hour: '2-digit', minute: '2-digit'});
   const main = async () => {
-    const L = await paint(), live = L.is === 'on', g = get(); let now = g.on || ALL, want = g.want || now;
+    const L = await paint(), live = L.is === 'on' || L.is === 'test', g = get(); let now = g.on || ALL, want = g.want || now;
     page('Alerts', `<p class="als ${L.is}"></p><div class="acd">${KINDS.map(([k, a, b]) => `<label><span><b>${a}</b><small>${b}</small></span><input type="checkbox" role="switch" data-k="${k}" aria-label="${a}"></label>`).join('')}</div><button class="abt ago"></button><a class="abt asv" target="_blank" rel="noopener">Save on GitHub</a><button class="aft">Reconnect this phone</button>`);
     const sw = [...box.querySelectorAll('input')], draw = () => {
       const dirty = live && !same(want, now), sent = dirty && get().asked && get().want && same(want, get().want);
       sw.forEach((e) => { e.checked = want.includes(e.dataset.k); e.disabled = !live; });
-      $('.als').textContent = L.is === 'off' ? (Notification.permission === 'denied' ? 'Blocked in iPhone Settings' : 'Off') : L.is === 'half' ? 'One step left, on GitHub' : sent ? 'Waiting for GitHub' : L.last ? 'On. Last alert ' + when(L.last.at) : 'On. Nothing received yet';
-      $('.als').className = 'als ' + (sent ? 'half' : L.is); $('.ago').hidden = live; $('.ago').textContent = L.is === 'half' ? 'Finish' : 'Turn on'; $('.asv').hidden = !dirty; $('.asv').textContent = sent ? 'Open GitHub again' : 'Save on GitHub'; $('.aft').hidden = !live;
-      const pick = ALL.filter((k) => want.includes(k)).join(', ') || 'none'; $('.asv').href = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent('Alerts: ' + pick)}&body=${encodeURIComponent('Tap Create to save this choice.')}`;
+      $('.als').textContent = L.is === 'off' ? (Notification.permission === 'denied' ? 'Blocked in iPhone Settings' : 'Off') : L.is === 'half' ? 'One step left, on GitHub' : sent ? 'Waiting for GitHub' : L.last ? 'On. Last alert ' + when(L.last.at) : 'Not confirmed yet';
+      $('.als').className = 'als ' + (sent ? 'half' : L.is); $('.ago').hidden = live; $('.ago').textContent = L.is === 'half' ? 'Finish' : 'Turn on'; $('.asv').hidden = !dirty && L.is !== 'test'; $('.asv').textContent = sent ? 'Open GitHub again' : dirty ? 'Save on GitHub' : 'Send a test alert'; $('.aft').hidden = !live;
+      const pick = ALL.filter((k) => want.includes(k)).join(', ') || 'none'; $('.asv').href = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent('Alerts: ' + pick)}&body=${encodeURIComponent('Tap Create. Your phone gets a confirmation within about a minute.')}`;
     };
     sw.forEach((e) => { e.onchange = () => { want = ALL.filter((k) => k === e.dataset.k ? e.checked : want.includes(k)); set({want: undefined, asked: undefined}); draw(); }; });
     $('.asv').onclick = () => { set({want, asked: Date.now()}); setTimeout(draw, 400); }; $('.ago').onclick = $('.aft').onclick = turnOn; draw();
@@ -77,11 +77,11 @@ if ('serviceWorker' in navigator && 'PushManager' in window && matchMedia('(disp
       }
       const raw = Uint8Array.from(atob(k.pub.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
       const s = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: raw});
-      code = btoa(JSON.stringify({s: s.toJSON(), ...k})); finish(s.endpoint);
+      code = btoa(JSON.stringify({s: s.toJSON(), ...k})); finish(s.endpoint, (await look()).last);
     } catch (e) { fail('The phone said: ' + (e && e.message || e)); }
   };
-  const finish = (end) => {
-    page('Connect GitHub', `<p class="als half">One time only</p><div class="acd">${['Copy the code', 'On GitHub, use the name <b style="display:inline">ALERTS</b>', 'Paste the code and save'].map((t, i) => `<div class="arw"><span class="n">${i + 1}</span><span>${t}</span></div>`).join('')}</div><button class="abt ago">Copy the code</button><a class="abt q" href="https://github.com/${REPO}/settings/secrets/actions" target="_blank" rel="noopener">Open GitHub</a><button class="abt q adn">Done</button>`);
+  const finish = (end, had) => {
+    page('Connect GitHub', `<p class="als half">One time only</p><div class="acd">${['Copy the code, then open GitHub', 'Name: type <b style="display:inline">ALERTS</b>', 'Secret: paste the code, then <b style="display:inline">Add secret</b>'].map((t, i) => `<div class="arw"><span class="n">${i + 1}</span><span>${t}</span></div>`).join('')}</div><button class="abt ago">Copy the code</button><a class="abt q" href="https://github.com/${REPO}/settings/secrets/actions${had ? '' : '/new'}" target="_blank" rel="noopener">Open GitHub</a><button class="abt q adn">Done</button>`);
     $('.ago').onclick = async () => { const e = $('.ago'); try { await navigator.clipboard.writeText(code); e.textContent = 'Copied'; } catch { e.textContent = 'Could not copy. Try again'; } };
     $('.adn').onclick = () => { set({done: end}); main(); };
   };
