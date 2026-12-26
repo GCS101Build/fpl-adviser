@@ -8,11 +8,18 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   // a Home Screen app stays open in the background for days, so look for a new plan when it comes back
   const tag = () => fetch('data.json', {method: 'HEAD', cache: 'no-store'}).then((r) => r.ok ? r.headers.get('etag') || r.headers.get('last-modified') : null).catch(() => null);
   let have = null, left = 0;
+  // sw.js has a newer plan than the one on screen (at most one reload a minute)
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => {
+    let last = 0; try { last = +sessionStorage.swap || 0; } catch {}
+    if (e.data !== 'plan' || Date.now() - last < 60000) return;
+    try { sessionStorage.swap = Date.now(); } catch { return; }
+    location.reload();
+  });
   addEventListener('load', () => tag().then((t) => { have = t; }));
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) { left = Date.now(); return; }
     if (!left || Date.now() - left < 300000) return;
-    const t = await tag(); if (t && have && t !== have) location.reload(); else have = have || t;
+    const t = await tag(); if (t && have && t !== have) fetch('data.json', {cache: 'no-store'}).catch(() => {}); have = t || have;
   });
 })();
 // Alerts on the phone. The key pair is made here, and only the copied code ever leaves the phone.
