@@ -8,13 +8,14 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   // a Home Screen app stays open in the background for days, so look for a new plan when it comes back
   const tag = () => fetch('data.json', {method: 'HEAD', cache: 'no-store'}).then((r) => r.ok ? r.headers.get('etag') || r.headers.get('last-modified') : null).catch(() => null);
   let have = null, left = 0;
-  // sw.js has a newer plan than the one on screen (at most one reload a minute)
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => {
-    let last = 0; try { last = +sessionStorage.swap || 0; } catch {}
-    if (e.data !== 'plan' || Date.now() - last < 60000) return;
-    try { sessionStorage.swap = Date.now(); } catch { return; }
-    location.reload();
-  });
+  // sw.js has a newer plan than the one on screen: before the first touch the page swaps by itself (at most once a minute), after it Guy taps when he's ready
+  let touched = false; addEventListener('pointerdown', () => { touched = true; }, {capture: true, once: true});
+  const SW = navigator.serviceWorker, once = (k, ms) => { try { if (Date.now() - (+sessionStorage[k] || 0) < ms) return false; sessionStorage[k] = Date.now(); return true; } catch { return false; } };
+  const pill = () => { if (document.getElementById('np')) return; const b = document.createElement('button'); b.id = 'np'; b.textContent = 'New plan, tap to see it'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(122px + env(safe-area-inset-top));z-index:60;border:0;border-radius:22px;min-height:44px;padding:0 20px;font:600 15px/1 -apple-system,system-ui,sans-serif;color:#06121f;background:#6cb6ff;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:nowrap'; b.onclick = () => location.reload(); document.body.append(b); };
+  if (SW) SW.addEventListener('message', (e) => { if (e.data === 'back') location.reload(); else if (e.data === 'plan') { if (!touched && once('swap', 60000)) location.reload(); else pill(); } });
+  // index.html says whether the plan opened
+  window.planOK = (run) => { if (SW && SW.controller) SW.controller.postMessage({plan: 'good', run}); };
+  window.planBad = () => { if (!SW || !SW.controller || !once('back', 60000)) return false; window.boot[0].then((d) => d.plan.run_at).catch(() => null).then((run) => SW.controller.postMessage({plan: 'bad', run})); return true; };
   addEventListener('load', () => tag().then((t) => { have = t; }));
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) { left = Date.now(); return; }
