@@ -1,5 +1,5 @@
 // The app itself opens from the phone, and so does the last plan it saw.
-const V = 'fpl-685b6054c1', DATA = 'fpl-data', SHELL = ["./", "index.html", "app.js", "share.js", "stadium.js", "three.min.js", "numbers.json", "shirt.json", "ground.json", "art.webp", "ground.webp", "kits.webp", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+const V = 'fpl-820f6b927a', DATA = 'fpl-data', SHELL = ["./", "index.html", "app.js", "share.js", "stadium.js", "three.min.js", "numbers.json", "shirt.json", "ground.json", "art.webp", "ground.webp", "kits.webp", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, {cache: 'no-cache'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('fpl-') && x !== V && x !== DATA).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 // the saved plan shows at once; a newer one is fetched behind it, and the page is told to show it
