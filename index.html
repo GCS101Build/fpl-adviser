@@ -124,6 +124,16 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .tiles.t3{grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px}.t3 .tile{padding:11px 13px 11px;line-height:1.25}.t3 .fig{font-size:24px}.hs{display:flex;justify-content:space-between;align-items:baseline}.hs small{font:500 12px/1.2 var(--font);letter-spacing:0;color:var(--ink2)}.own i{font-style:normal;color:var(--gold);font-weight:600}.sv{flex:none;width:34px;height:22px;display:grid;place-items:center}.sv svg{width:22px;height:22px;fill:none;stroke:var(--ink2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.im .tagx{margin-left:7px;padding:2px 8px;font-size:11px;vertical-align:1px}
 @media(max-width:379px){.mini{width:150px}.mini button{font-size:12px}#fhp{padding:0 10px;font-size:12px}}@media(min-width:900px){#fhp{font-size:13.5px;min-height:36px}}@media(max-height:680px) and (max-width:899px){#hr{gap:6px}#fhp{min-height:30px}}.hb{display:flex;gap:10px}.hb:empty{display:none}.hb .btn{flex:1;min-width:0}@media(max-width:480px){.lv td,.lv th{padding-left:3px;padding-right:5px}.lv td:last-child,.lv th:last-child{padding-right:12px}.lv td:first-child,.lv th:first-child{width:14px;padding-left:12px}.lv td:nth-child(2){overflow-wrap:anywhere;white-space:normal;font-size:14.5px}.lv td:nth-child(n+3){font-size:14px}.lv small{font-size:12px}}
 
+/* tap a column heading to sort: high to low, low to high, then back to the page's own order */
+.srt{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.srt i{position:relative;font-style:normal;white-space:nowrap}
+.srt i::before{content:'';position:absolute;right:50%;top:100%;margin:1px -3px 0 0;border:3px solid transparent;border-top:4px solid currentColor;border-bottom:0;opacity:.34}
+.srt i::after{content:'';position:absolute;inset:-14px -7px -12px -12px}
+.srt[aria-sort=descending],.srt[aria-sort=ascending]{color:var(--ink)}
+.srt[aria-sort=descending] i::before{opacity:1}
+.srt[aria-sort=ascending] i::before{opacity:1;transform:scaleY(-1)}
+.srt:focus-visible{outline:2px solid var(--ink2);outline-offset:3px;border-radius:4px}
+
 /* on the Home Screen: keep clear of the clock and the home bar */
 @media (display-mode:standalone){body{padding-top:env(safe-area-inset-top)}nav{bottom:max(10px,calc(env(safe-area-inset-bottom) - 12px))}#app{--pb:calc(69px + max(10px,env(safe-area-inset-bottom) - 12px))}}
 </style>
@@ -583,6 +593,39 @@ const start = async () => {
 };
 start().catch((e) => { console.error(e); if (window.planBad && window.planBad()) return; $('panel').hidden = false; $('panel').innerHTML = '<div style="padding:18px"><p style="margin:0 0 12px">The plan couldn\'t load.</p><button class="btn" id="again">Try again</button></div>'; $('again').onclick = () => location.reload(); });
 }
+</script>
+<script>
+/* Sorting. One behaviour for every list with number columns: a table's headings, or the headings above a list (.hd).
+   Weeks in a row ("GW19, GW20 …") stay in date order. Values are read as shown: "0.7 behind" is -0.7, "Level" and "planned" are 0, a fall is negative, "<1%" is under 1. */
+(() => {
+  const num = (cell, head) => {
+    const c = cell.cloneNode(true), all = (cell.innerText || cell.textContent).trim(); c.querySelectorAll('svg,img').forEach((x) => x.remove());
+    if (/^level/i.test(all) || /planned/i.test(all)) return 0;
+    if (/^[–—-]$/.test(all)) return /^gap$/i.test(head) ? 0 : null;
+    const m = all.replace(/[\u2212\u2013]/g, '-').replace(/,/g, '').match(/([<+-]?)\s*£?(\d+(?:\.\d+)?)\s*(k|m)?\b/i); if (!m || /^GW/i.test(all)) return null;
+    let v = +m[2] * (m[3] ? (m[3].toLowerCase() === 'k' ? 1e3 : 1e6) : 1); if (m[1] === '<' || /^under/i.test(all)) v -= .5;
+    return m[1] === '-' || /behind/i.test(all) || /[↓▼]/.test(all) ? -v : v; };
+  const parts = (h) => { const tb = h.tagName === 'THEAD' ? h.parentNode : null, list = tb ? tb.tBodies[0] : h.nextElementSibling; if (!list) return null;
+    const heads = [...(tb ? h.rows[0].cells : h.children)], rows = [...list.children].filter((r) => tb ? r.cells.length === heads.length : r.classList.contains('row'));
+    return {tb, list, heads, rows, cell: (r, k) => tb ? r.cells[k] : r.children[r.children.length - heads.length + k]}; };
+  const apply = (h) => { const q = parts(h), st = h._s; if (!q) return; q.rows.forEach((r, i) => { if (r._o == null) r._o = i; });
+    const v = new Map(q.rows.map((r) => [r, st && q.cell(r, st.k) ? num(q.cell(r, st.k), q.heads[st.k].textContent) : null]));
+    const want = q.rows.slice().sort((a, b) => { if (st) { const x = v.get(a), y = v.get(b); if ((x == null) !== (y == null)) return x == null ? 1 : -1; if (x != null && x !== y) return st.d * (y - x); } return a._o - b._o; });
+    if (want.some((r, i) => r !== q.rows[i])) want.forEach((r) => q.list.appendChild(r));
+    q.heads.forEach((e, k) => { if (e.classList.contains('srt')) e.setAttribute('aria-sort', st && st.k === k ? (st.d > 0 ? 'descending' : 'ascending') : 'none'); }); };
+  const tap = (e) => { const h = e.closest('thead,.hd'), k = [...e.parentNode.children].indexOf(e), st = h._s; let q = parts(h); if (!q) return;
+    const more = (q.tb ? q.tb.closest('.grp') || q.tb : q.list).nextElementSibling; if (!st && more && more.matches('button') && /^Show all/.test(more.textContent)) more.click();      // sort the whole list, not the part on show
+    h._s = !st || st.k !== k ? {k, d: 1} : st.d > 0 ? {k, d: -1} : null; apply(h); };
+  const mark = () => document.querySelectorAll('thead,.hd').forEach((h) => { const q = parts(h); if (!q || !q.rows.length) return;
+    if (h._s && q.rows.some((r) => r._o == null)) { q.rows.forEach((r) => { r._o = null; }); apply(h); }
+    if (h._m) return; h._m = 1; if (q.rows.length < 2 || (q.tb && /^GW\s*\d/.test(q.rows[0].cells[0].textContent.trim()))) return;
+    q.heads.forEach((e, k) => { const t = e.textContent.trim(); if (!t || q.rows.filter((r) => q.cell(r, k) && num(q.cell(r, k), t) != null).length < 2 || (q.tb ? k === 0 || /^team$/i.test(t) : q.heads.length > 1 && !h.classList.contains('tw') && k < q.heads.length - 1)) return;
+      const i = document.createElement('i'); i.append(...e.childNodes); e.append(i); e.classList.add('srt'); e.tabIndex = 0; e.setAttribute('aria-sort', 'none'); e.title = 'Sort by ' + t; if (!q.tb) e.setAttribute('role', 'columnheader'); }); });
+  document.addEventListener('click', (ev) => { const e = ev.target.closest && ev.target.closest('.srt'); if (e) { ev.stopPropagation(); tap(e); } }, true);
+  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('srt')) { ev.preventDefault(); tap(ev.target); } });
+  let due = 0; const soon = () => { if (!due) due = setTimeout(() => { due = 0; try { mark(); } catch (e) { /* sorting is an extra: never let it stop the page */ } }, 60); };
+  new MutationObserver(soon).observe(document.documentElement, {childList: true, subtree: true}); soon();
+})();
 </script>
 </body>
 </html>
