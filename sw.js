@@ -1,5 +1,5 @@
 // The app itself opens from the phone, and so does the last plan it saw.
-const V = 'fpl-1ee0b28f9b', DATA = 'fpl-data', SHELL = ["./", "index.html", "app.js", "share.js", "stadium.js", "three.min.js", "numbers.json", "shirt.json", "ground.json", "art.webp", "ground.webp", "kits.webp", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+const V = 'fpl-d5b2d64b73', DATA = 'fpl-data', SHELL = ["./", "index.html", "app.js", "share.js", "stadium.js", "three.min.js", "numbers.json", "shirt.json", "ground.json", "art.webp", "ground.webp", "kits.webp", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 // all or nothing: V is the fingerprint of these files, so a half-published update is refused and the version on the phone stays
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const L = SHELL.filter((u) => u !== './'), R = await Promise.all(L.map((u) => fetch(new Request(u, {cache: 'no-cache'})))); if (R.some((r) => !r.ok)) throw new Error('a file is missing');
